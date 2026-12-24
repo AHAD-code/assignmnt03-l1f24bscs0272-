@@ -1,0 +1,27 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /products/{productId} {
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      function isValidProduct(data) {
+        return data.keys().hasAll(['name', 'sku', 'category', 'price', 'stock', 'minStock'])
+          && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+          && data.sku is string && data.sku.size() >= 2 && data.sku.size() <= 24
+          && data.category in ['Electronics', 'Furniture', 'Accessories', 'Office Supplies', 'Networking']
+          && data.price is number && data.price >= 0 && data.price <= 1000000
+          && data.stock is int && data.stock >= 0 && data.stock <= 1000000
+          && data.minStock is int && data.minStock >= 1 && data.minStock <= 100000;
+      }
+
+      // Require authenticated Firebase OAuth/JWT user and strict payload validation
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidProduct(request.resource.data);
+      allow update: if isSignedIn() && isValidProduct(request.resource.data);
+      allow delete: if isSignedIn();
+    }
+  }
+}
